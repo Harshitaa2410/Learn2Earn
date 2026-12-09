@@ -1,0 +1,458 @@
+{% extends "base.html" %}
+{% block title %}Progress Dashboard | Learn2Earn{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h2 class="fw-bold text-indigo mb-1">Welcome back, {{ current_user.display_name }}</h2>
+        <p class="text-muted mb-0">Learn it. Prove it. Earn it. Track your XP, 12-week streak, and topic mastery.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('quiz.upload') }}" class="btn btn-indigo">
+            <i class="bi bi-plus-circle me-1"></i>New Quiz
+        </a>
+        <a href="{{ url_for('recommend.list_recommendations') }}" class="btn btn-teal">
+            <i class="bi bi-sliders me-1"></i>What-If Simulator
+        </a>
+    </div>
+</div>
+
+<!-- Gamification Bar: Level/XP + Daily Goal Ring -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="l2e-card p-4 h-100 d-flex flex-column justify-content-center">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="kpi-icon bg-indigo-soft"><i class="bi bi-stars text-warning"></i></span>
+                    <div>
+                        <span class="badge bg-teal-soft mb-1">GAMIFICATION LEVEL</span>
+                        <h4 class="fw-bold text-indigo mb-0">{{ level_info.label }}</h4>
+                    </div>
+                </div>
+                <div class="text-end">
+                    <div class="fs-4 fw-bold text-teal count-up" data-target="{{ level_info.xp }}" data-suffix=" XP">0 XP</div>
+                    <div class="small text-muted">
+                        {% if level_info.xp_to_next > 0 %}{{ level_info.xp_to_next }} XP to Level {{ level_info.level + 1 }}{% else %}Max Level Reached!{% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="progress mt-2" style="height: 12px; border-radius: 999px;">
+                <div class="progress-bar bg-success" role="progressbar" style="width: {{ level_info.progress_pct }}%;" aria-valuenow="{{ level_info.progress_pct }}" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="l2e-card p-4 h-100 d-flex align-items-center justify-content-between gap-3">
+            <div>
+                <span class="badge bg-indigo-soft mb-1">DAILY GOAL</span>
+                <h5 class="fw-bold mb-1">Today's Study Target</h5>
+                <div class="small text-muted mb-2" id="dailyGoalText">
+                    {{ daily_goal.completed }} of {{ daily_goal.target }} quiz{% if daily_goal.target != 1 %}zes{% endif %} completed
+                </div>
+                <select id="dailyGoalTargetSelect" class="form-select form-select-sm" style="max-width: 175px;" aria-label="Daily quiz goal">
+                    <option value="1" {% if daily_goal.target == 1 %}selected{% endif %}>Goal: 1 quiz/day</option>
+                    <option value="2" {% if daily_goal.target == 2 %}selected{% endif %}>Goal: 2 quizzes/day</option>
+                    <option value="3" {% if daily_goal.target == 3 %}selected{% endif %}>Goal: 3 quizzes/day</option>
+                </select>
+            </div>
+            <div class="svg-ring-wrap">
+                <svg width="88" height="88" viewBox="0 0 88 88">
+                    <circle cx="44" cy="44" r="36" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="8"/>
+                    <circle id="dailyGoalRing" class="progress-ring-circle" cx="44" cy="44" r="36" fill="none"
+                            stroke="#14B8A6" stroke-width="8" stroke-linecap="round"
+                            data-percent="{{ daily_goal.percent }}"/>
+                </svg>
+                <span id="dailyGoalPct" class="ring-center-label small fw-bold text-indigo">{{ daily_goal.percent }}%</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 5 Animated Count-Up KPI Cards -->
+<div class="row g-3 mb-4" data-tour="kpi-grid">
+    <div class="col-6 col-lg">
+        <div class="l2e-card l2e-card-hover p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <span class="kpi-icon bg-indigo-soft"><i class="bi bi-journal-check"></i></span>
+                <div>
+                    <div class="small text-muted">Total Quizzes</div>
+                    <div class="fs-4 fw-bold text-indigo count-up" data-target="{{ total_quizzes }}">0</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="l2e-card l2e-card-hover p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <span class="kpi-icon bg-teal-soft"><i class="bi bi-bullseye"></i></span>
+                <div>
+                    <div class="small text-muted">Average Score</div>
+                    <div class="fs-4 fw-bold text-teal count-up" data-target="{{ avg_score }}" data-decimals="1" data-suffix="%">0%</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="l2e-card l2e-card-hover p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <span class="kpi-icon bg-success-subtle text-success"><i class="bi bi-trophy-fill"></i></span>
+                <div>
+                    <div class="small text-muted">Best Topic</div>
+                    <div class="fw-bold">{{ best_topic }}</div>
+                    {% if best_topic != "—" %}<div class="small text-success">{{ best_topic_score }}% avg</div>{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="l2e-card l2e-card-hover p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <span class="kpi-icon bg-danger-subtle text-danger"><i class="bi bi-exclamation-diamond-fill"></i></span>
+                <div>
+                    <div class="small text-muted">Weakest Topic</div>
+                    <div class="fw-bold">{{ weakest_topic }}</div>
+                    {% if weakest_topic != "—" %}<div class="small text-danger">{{ weakest_topic_score }}% avg</div>{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg">
+        <div class="l2e-card l2e-card-hover p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <span class="kpi-icon bg-warning-subtle text-warning-emphasis"><i class="bi bi-fire"></i></span>
+                <div>
+                    <div class="small text-muted">Study Streak</div>
+                    <div class="fs-4 fw-bold count-up" data-target="{{ streak_days }}" data-suffix=" days">0 days</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 12-Week Study Activity Heatmap + Achievement Badge Shelf -->
+<div class="row g-4 mb-4" data-tour="heatmap-card">
+    <div class="col-lg-5">
+        <div class="l2e-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold text-indigo mb-0">12-Week Study Heatmap</h5>
+                    <div class="small text-muted">Consistency across the last 84 days</div>
+                </div>
+                <span class="badge bg-teal-soft"><i class="bi bi-fire me-1"></i>{{ streak_days }}d streak</span>
+            </div>
+
+            <div class="heatmap-grid mb-3">
+                {% for week in heatmap_weeks %}
+                    <div class="heatmap-col">
+                        {% for day in week %}
+                            <div class="heatmap-cell"
+                                 data-level="{{ day.level }}"
+                                 title="{{ day.label }}: {{ day.quizzes }} quiz(zes), {{ day.xp }} XP"></div>
+                        {% endfor %}
+                    </div>
+                {% endfor %}
+            </div>
+
+            <div class="d-flex align-items-center justify-content-end gap-1 small text-muted">
+                <span>Less</span>
+                <span class="heatmap-cell" data-level="0"></span>
+                <span class="heatmap-cell" data-level="1"></span>
+                <span class="heatmap-cell" data-level="2"></span>
+                <span class="heatmap-cell" data-level="3"></span>
+                <span class="heatmap-cell" data-level="4"></span>
+                <span>More</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="l2e-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold text-indigo mb-0">Achievement Badge Shelf</h5>
+                    <div class="small text-muted">Unlock badges by hitting streaks, high scores &amp; skill milestones</div>
+                </div>
+                <span class="badge bg-indigo-soft">
+                    {{ badge_shelf|selectattr('unlocked')|list|length }} / {{ badge_shelf|length }} Unlocked
+                </span>
+            </div>
+            <div class="row g-2">
+                {% for b in badge_shelf %}
+                    <div class="col-6 col-md-4">
+                        <div class="badge-tile h-100 {% if b.unlocked %}unlocked{% else %}locked{% endif %}">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <i class="bi {{ b.icon }} {% if b.unlocked %}text-teal{% else %}text-muted{% endif %} fs-5"></i>
+                                <span class="fw-bold small">{{ b.name }}</span>
+                            </div>
+                            <div class="text-muted" style="font-size: 0.74rem;">{{ b.description }}</div>
+                            <div class="mt-1" style="font-size: 0.72rem;">
+                                {% if b.unlocked %}
+                                    <span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Unlocked {{ b.unlocked_at }}</span>
+                                {% else %}
+                                    <span class="text-muted"><i class="bi bi-lock-fill me-1"></i>+{{ b.xp_reward }} XP</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if total_quizzes == 0 %}
+<div class="l2e-card p-5 text-center mb-4">
+    <i class="bi bi-bar-chart-line fs-1 text-indigo opacity-50 mb-3 d-block"></i>
+    <h4 class="fw-bold text-indigo">Your Analytics Charts Will Light Up Here</h4>
+    <p class="text-muted mx-auto mb-4" style="max-width: 520px;">
+        Upload a Data Science PDF or paste notes to take your first AI-generated quiz. Your trend line, radar mastery, and XP will update right away.
+    </p>
+    <a href="{{ url_for('quiz.upload') }}" class="btn btn-teal btn-lg px-4">
+        <i class="bi bi-magic me-2"></i>Take Your First Quiz
+    </a>
+</div>
+{% else %}
+<!-- 3 Interactive Charts with Skeleton Loaders -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="l2e-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold text-indigo mb-0">Score Trend Over Time</h5>
+                <span class="badge bg-teal-soft">Last {{ chart_payload.trend.labels|length }} attempts</span>
+            </div>
+            <div class="position-relative" style="height: 270px;">
+                <div class="chart-skeleton"></div>
+                <canvas id="scoreTrendChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="l2e-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold text-indigo mb-0">Skill Proficiency</h5>
+                <a href="{{ url_for('profile.edit_profile') }}" class="small text-decoration-none">Edit Skills</a>
+            </div>
+            <div class="position-relative" style="height: 270px;">
+                {% if chart_payload.skills.labels %}
+                    <div class="chart-skeleton"></div>
+                    <canvas id="skillDoughnutChart"></canvas>
+                {% else %}
+                    <div class="h-100 d-flex flex-column justify-content-center align-items-center text-muted text-center">
+                        <p class="small mb-2">No skills added to your profile yet.</p>
+                        <a href="{{ url_for('profile.edit_profile') }}" class="btn btn-sm btn-outline-primary">Add Skills</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="l2e-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold text-indigo mb-0">Topic-Wise Accuracy</h5>
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-outline-primary active" id="radarModeBtn">Radar</button>
+                    <button type="button" class="btn btn-outline-primary" id="barModeBtn">Bar</button>
+                </div>
+            </div>
+            <div class="position-relative" style="height: 280px;">
+                <div class="chart-skeleton"></div>
+                <canvas id="topicAccuracyChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="l2e-card p-4 h-100">
+            <h5 class="fw-bold text-indigo mb-3">Recent Quiz Attempts</h5>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small">
+                        <tr>
+                            <th>Quiz</th>
+                            <th>Score</th>
+                            <th>Date</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for att in recent_attempts %}
+                        <tr>
+                            <td class="fw-medium">{{ att.title }}</td>
+                            <td>
+                                <span class="badge {% if att.score_percent >= 75 %}bg-success{% elif att.score_percent >= 50 %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
+                                    {{ "%.0f"|format(att.score_percent) }}% ({{ att.correct_count }}/{{ att.total_questions }})
+                                </span>
+                            </td>
+                            <td class="small text-muted">{{ att.created_at.strftime("%b %d") }}</td>
+                            <td class="text-end text-nowrap">
+                                <a href="{{ url_for('quiz.result', attempt_id=att.id) }}" class="btn btn-sm btn-outline-secondary">Review</a>
+                                <a href="{{ url_for('quiz.flashcards', doc_id=att.document_id) }}" class="btn btn-sm btn-outline-info">Cards</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const csrfToken = document.querySelector("meta[name='csrf-token']")?.getAttribute("content") || "";
+
+    // Daily goal updater
+    const goalSelect = document.getElementById("dailyGoalTargetSelect");
+    if (goalSelect) {
+        goalSelect.addEventListener("change", async () => {
+            const resp = await fetch("/api/daily-goal", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                body: JSON.stringify({ target: parseInt(goalSelect.value, 10) }),
+            });
+            const data = await resp.json();
+            document.getElementById("dailyGoalText").textContent =
+                `${data.completed} of ${data.target} quiz${data.target !== 1 ? "zes" : ""} completed`;
+            document.getElementById("dailyGoalPct").textContent = `${data.percent}%`;
+            const ring = document.getElementById("dailyGoalRing");
+            const r = parseFloat(ring.getAttribute("r"));
+            const circ = 2 * Math.PI * r;
+            ring.style.strokeDashoffset = `${circ - (data.percent / 100) * circ}`;
+            window.showToast("Daily Goal Updated", `Target set to ${data.target} quiz(zes) per day.`, "success");
+        });
+    }
+
+    {% if total_quizzes > 0 %}
+    const payload = {{ chart_payload | tojson }};
+    let trendChart, skillChart, topicChart;
+    let topicMode = "radar";
+
+    function chartColors() {
+        const dark = document.documentElement.getAttribute("data-theme") === "dark";
+        return {
+            tick: dark ? "#CBD5E1" : "#475569",
+            grid: dark ? "rgba(148,163,184,0.16)" : "rgba(148,163,184,0.25)",
+        };
+    }
+
+    function renderCharts() {
+        const c = chartColors();
+        if (trendChart) trendChart.destroy();
+        trendChart = new Chart(document.getElementById("scoreTrendChart"), {
+            type: "line",
+            data: {
+                labels: payload.trend.labels,
+                datasets: [{
+                    label: "Score (%)",
+                    data: payload.trend.scores,
+                    borderColor: "#14B8A6",
+                    backgroundColor: "rgba(20, 184, 166, 0.16)",
+                    fill: true,
+                    tension: 0.35,
+                    pointRadius: 5,
+                    pointBackgroundColor: "#3F37C9",
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { ticks: { color: c.tick }, grid: { color: c.grid } },
+                    y: { min: 0, max: 100, ticks: { color: c.tick, callback: (v) => v + "%" }, grid: { color: c.grid } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        const skillCanvas = document.getElementById("skillDoughnutChart");
+        if (skillCanvas && payload.skills.labels.length) {
+            if (skillChart) skillChart.destroy();
+            skillChart = new Chart(skillCanvas, {
+                type: "doughnut",
+                data: {
+                    labels: payload.skills.labels,
+                    datasets: [{
+                        data: payload.skills.values,
+                        backgroundColor: ["#1E1B4B", "#3F37C9", "#0D9488", "#14B8A6", "#6366F1", "#2DD4BF", "#818CF8", "#0F766E"],
+                        borderWidth: 2,
+                        borderColor: "transparent"
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: "right", labels: { color: c.tick, boxWidth: 12 } } }
+                }
+            });
+        }
+
+        renderTopicChart(topicMode);
+        document.querySelectorAll(".chart-skeleton").forEach((el) => el.remove());
+    }
+
+    function renderTopicChart(mode) {
+        topicMode = mode;
+        const c = chartColors();
+        if (topicChart) topicChart.destroy();
+        topicChart = new Chart(document.getElementById("topicAccuracyChart"), {
+            type: mode,
+            data: {
+                labels: payload.topics.labels,
+                datasets: [{
+                    label: "Accuracy (%)",
+                    data: payload.topics.values,
+                    backgroundColor: mode === "bar" ? "rgba(63, 55, 201, 0.82)" : "rgba(20, 184, 166, 0.25)",
+                    borderColor: mode === "bar" ? "#3F37C9" : "#14B8A6",
+                    borderWidth: 2,
+                    borderRadius: mode === "bar" ? 8 : 0,
+                    pointBackgroundColor: "#3F37C9",
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: mode === "bar"
+                    ? {
+                        x: { ticks: { color: c.tick }, grid: { color: c.grid } },
+                        y: { min: 0, max: 100, ticks: { color: c.tick }, grid: { color: c.grid } }
+                    }
+                    : {
+                        r: {
+                            min: 0,
+                            max: 100,
+                            ticks: { stepSize: 25, color: c.tick, backdropColor: "transparent" },
+                            grid: { color: c.grid },
+                            angleLines: { color: c.grid },
+                            pointLabels: { color: c.tick, font: { size: 11 } }
+                        }
+                    },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+
+    setTimeout(renderCharts, 250);
+    window.addEventListener("l2e:themechange", renderCharts);
+
+    const barBtn = document.getElementById("barModeBtn");
+    const radarBtn = document.getElementById("radarModeBtn");
+    radarBtn.addEventListener("click", () => {
+        radarBtn.classList.add("active");
+        barBtn.classList.remove("active");
+        renderTopicChart("radar");
+    });
+    barBtn.addEventListener("click", () => {
+        barBtn.classList.add("active");
+        radarBtn.classList.remove("active");
+        renderTopicChart("bar");
+    });
+    {% endif %}
+});
+</script>
+{% endblock %}

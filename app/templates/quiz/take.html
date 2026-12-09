@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}Quiz: {{ doc.title }} | Learn2Earn{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <!-- Header, Countdown Ring & Lifelines -->
+        <div class="l2e-card p-4 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                <div>
+                    <span class="badge bg-indigo-soft mb-1">{{ doc.topic_summary }}</span>
+                    <h4 class="fw-bold text-indigo mb-0">{{ doc.title }}</h4>
+                    <div class="small text-muted mt-1">
+                        Shortcuts: <kbd>1</kbd>-<kbd>4</kbd> answer &bull; <kbd>Enter</kbd> next
+                        &bull; <a href="{{ url_for('quiz.flashcards', doc_id=doc.id) }}" class="text-teal fw-semibold text-decoration-none">Switch to Flashcard Mode</a>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-3">
+                    <!-- Lifelines -->
+                    <button type="button" id="hintLifelineBtn" class="btn btn-sm btn-outline-warning fw-semibold">
+                        <i class="bi bi-lightbulb-fill me-1"></i>Hint (<span id="hintLeft">2</span>)
+                    </button>
+                    <button type="button" id="fiftyLifelineBtn" class="btn btn-sm btn-outline-info fw-semibold">
+                        <i class="bi bi-scissors me-1"></i>50/50 (<span id="fiftyLeft">2</span>)
+                    </button>
+
+                    <!-- Countdown Ring -->
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" id="timerToggle" checked>
+                            <label class="form-check-label small" for="timerToggle">Timer</label>
+                        </div>
+                        <div id="timerRingWrap" class="svg-ring-wrap">
+                            <svg width="54" height="54" viewBox="0 0 54 54">
+                                <circle cx="27" cy="27" r="22" fill="none" stroke="rgba(148,163,184,0.25)" stroke-width="4"/>
+                                <circle id="countdownRing" cx="27" cy="27" r="22" fill="none" stroke="#14B8A6" stroke-width="4" stroke-linecap="round"
+                                        style="transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 0.5s linear;"/>
+                            </svg>
+                            <span id="timerClock" class="ring-center-label" style="font-size: 0.7rem;">05:00</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between small text-muted mb-1">
+                <span id="progressLabel">Question 1 of {{ questions|length }}</span>
+                <span id="answeredLabel">0 answered</span>
+            </div>
+            <div class="progress" style="height: 10px; border-radius: 999px;">
+                <div id="quizProgressBar" class="progress-bar bg-success" role="progressbar" style="width: {{ (100 / questions|length)|round(1) }}%;"></div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-3" id="questionDots">
+                {% for q in questions %}
+                    <button type="button" class="q-dot {% if loop.first %}active{% endif %}" data-index="{{ loop.index0 }}">
+                        {{ loop.index }}
+                    </button>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Quiz Form -->
+        <form method="POST" action="{{ url_for('quiz.submit_quiz', doc_id=doc.id) }}" id="quizForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="time_taken_seconds" id="timeTakenInput" value="0">
+
+            {% for q in questions %}
+                <div class="l2e-card p-4 p-md-5 mb-4 question-slide {% if not loop.first %}d-none{% endif %}"
+                     data-index="{{ loop.index0 }}"
+                     data-correct="{{ q.correct_option }}"
+                     data-hint="{{ q.hint }}"
+                     data-explanation="{{ q.explanation }}">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="badge bg-teal-soft px-3 py-2"><i class="bi bi-tag me-1"></i>{{ q.topic_tag }}</span>
+                        <span class="badge {% if q.difficulty == 'Easy' %}bg-success-subtle text-success{% elif q.difficulty == 'Hard' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-warning-emphasis{% endif %} px-3 py-2">
+                            {{ q.difficulty }}
+                        </span>
+                    </div>
+
+                    <h5 class="fw-bold mb-3" style="white-space: pre-line;">Q{{ loop.index }}. {{ q.question_text }}</h5>
+
+                    <!-- Hint Alert Box -->
+                    <div class="alert alert-warning py-2 px-3 small rounded-3 d-none hint-box mb-3">
+                        <i class="bi bi-lightbulb-fill me-1"></i><strong>Hint:</strong> {{ q.hint }}
+                    </div>
+
+                    <input type="hidden" name="question_{{ q.id }}" id="input_q_{{ q.id }}" value="">
+
+                    <div class="d-grid gap-3">
+                        {% for letter, text in q.options.items() %}
+                            <div class="quiz-option-card" role="button" tabindex="0" data-qid="{{ q.id }}" data-option="{{ letter }}">
+                                <span class="option-badge">{{ letter }}</span>
+                                <span class="fw-medium">{{ text }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Instant Answer Feedback Banner -->
+                    <div class="instant-feedback alert mt-3 mb-0 d-none rounded-3 small"></div>
+                </div>
+            {% endfor %}
+
+            <div class="d-flex justify-content-between align-items-center">
+                <button type="button" id="prevBtn" class="btn btn-outline-secondary px-4" disabled>
+                    <i class="bi bi-arrow-left me-1"></i>Previous
+                </button>
+                <div class="d-flex gap-2">
+                    <button type="button" id="nextBtn" class="btn btn-indigo px-4">
+                        Next<i class="bi bi-arrow-right ms-1"></i>
+                    </button>
+                    <button type="submit" id="submitBtn" class="btn btn-teal px-4">
+                        <i class="bi bi-check2-all me-1"></i>Submit Quiz
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const slides = Array.from(document.querySelectorAll(".question-slide"));
+    const dots = Array.from(document.querySelectorAll(".q-dot"));
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const submitBtn = document.getElementById("submitBtn");
+    const progressBar = document.getElementById("quizProgressBar");
+    const progressLabel = document.getElementById("progressLabel");
+    const answeredLabel = document.getElementById("answeredLabel");
+    const timerToggle = document.getElementById("timerToggle");
+    const timerRingWrap = document.getElementById("timerRingWrap");
+    const timerClock = document.getElementById("timerClock");
+    const countdownRing = document.getElementById("countdownRing");
+    const timeTakenInput = document.getElementById("timeTakenInput");
+    const hintBtn = document.getElementById("hintLifelineBtn");
+    const fiftyBtn = document.getElementById("fiftyLifelineBtn");
+
+    const total = slides.length;
+    const totalBudgetSec = Math.max(120, total * 45);
+    let currentIndex = 0;
+    let elapsedSeconds = 0;
+    let hintsRemaining = 2;
+    let fiftyRemaining = 2;
+    const answers = {};
+
+    const ringRadius = 22;
+    const ringCirc = 2 * Math.PI * ringRadius;
+    countdownRing.style.strokeDasharray = `${ringCirc} ${ringCirc}`;
+    countdownRing.style.strokeDashoffset = "0";
+
+    function selectOption(card) {
+        const parentSlide = card.closest(".question-slide");
+        const qIdx = parseInt(parentSlide.getAttribute("data-index"), 10);
+        const qid = card.getAttribute("data-qid");
+        const opt = card.getAttribute("data-option");
+        const correctOpt = parentSlide.getAttribute("data-correct");
+        const explanation = parentSlide.getAttribute("data-explanation");
+
+        if (card.classList.contains("eliminated")) return;
+
+        parentSlide.querySelectorAll(".quiz-option-card").forEach((c) => {
+            c.classList.remove("selected", "feedback-correct", "feedback-wrong");
+        });
+        card.classList.add("selected");
+        const isCorrect = opt === correctOpt;
+        card.classList.add(isCorrect ? "feedback-correct" : "feedback-wrong");
+
+        const fb = parentSlide.querySelector(".instant-feedback");
+        fb.classList.remove("d-none", "alert-success", "alert-danger");
+        fb.classList.add(isCorrect ? "alert-success" : "alert-danger");
+        fb.innerHTML = isCorrect
+            ? `<i class="bi bi-check-circle-fill me-1"></i><strong>Correct!</strong> ${explanation}`
+            : `<i class="bi bi-x-circle-fill me-1"></i><strong>Not quite.</strong> Correct answer is <strong>${correctOpt}</strong>. ${explanation}`;
+
+        document.getElementById(`input_q_${qid}`).value = opt;
+        answers[qIdx] = opt;
+        dots[qIdx].classList.add("answered");
+        answeredLabel.textContent = `${Object.keys(answers).length} answered`;
+    }
+
+    document.querySelectorAll(".quiz-option-card").forEach((card) => {
+        card.addEventListener("click", () => selectOption(card));
+    });
+
+    function showSlide(idx) {
+        currentIndex = Math.max(0, Math.min(total - 1, idx));
+        slides.forEach((s, i) => s.classList.toggle("d-none", i !== currentIndex));
+        dots.forEach((d, i) => d.classList.toggle("active", i === currentIndex));
+        prevBtn.disabled = currentIndex === 0;
+        nextBtn.disabled = currentIndex === total - 1;
+        progressLabel.textContent = `Question ${currentIndex + 1} of ${total}`;
+        progressBar.style.width = `${(((currentIndex + 1) / total) * 100).toFixed(1)}%`;
+    }
+
+    prevBtn.addEventListener("click", () => showSlide(currentIndex - 1));
+    nextBtn.addEventListener("click", () => showSlide(currentIndex + 1));
+    dots.forEach((dot) => dot.addEventListener("click", () => showSlide(parseInt(dot.getAttribute("data-index"), 10))));
+
+    // Lifelines: Hint & 50/50
+    hintBtn.addEventListener("click", () => {
+        if (hintsRemaining <= 0) return;
+        const slide = slides[currentIndex];
+        const box = slide.querySelector(".hint-box");
+        if (box.classList.contains("d-none")) {
+            box.classList.remove("d-none");
+            hintsRemaining -= 1;
+            document.getElementById("hintLeft").textContent = String(hintsRemaining);
+            if (hintsRemaining === 0) hintBtn.disabled = true;
+        }
+    });
+
+    fiftyBtn.addEventListener("click", () => {
+        if (fiftyRemaining <= 0) return;
+        const slide = slides[currentIndex];
+        const correctOpt = slide.getAttribute("data-correct");
+        const wrongCards = Array.from(slide.querySelectorAll(".quiz-option-card")).filter(
+            (c) => c.getAttribute("data-option") !== correctOpt && !c.classList.contains("eliminated")
+        );
+        if (wrongCards.length >= 2) {
+            wrongCards.slice(0, 2).forEach((c) => c.classList.add("eliminated"));
+            fiftyRemaining -= 1;
+            document.getElementById("fiftyLeft").textContent = String(fiftyRemaining);
+            if (fiftyRemaining === 0) fiftyBtn.disabled = true;
+        }
+    });
+
+    // Keyboard shortcuts: 1-4 to pick A-D, Enter for Next
+    document.addEventListener("keydown", (e) => {
+        if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+        const keyMap = { "1": "A", "2": "B", "3": "C", "4": "D" };
+        if (keyMap[e.key]) {
+            const card = slides[currentIndex].querySelector(`.quiz-option-card[data-option='${keyMap[e.key]}']`);
+            if (card) selectOption(card);
+        } else if (e.key === "Enter") {
+            e.preventDefault();
+            if (currentIndex < total - 1) showSlide(currentIndex + 1);
+            else submitBtn.click();
+        }
+    });
+
+    // Countdown Ring Timer
+    function renderClock() {
+        const remaining = Math.max(0, totalBudgetSec - elapsedSeconds);
+        const mins = String(Math.floor(remaining / 60)).padStart(2, "0");
+        const secs = String(remaining % 60).padStart(2, "0");
+        timerClock.textContent = `${mins}:${secs}`;
+        const frac = elapsedSeconds / totalBudgetSec;
+        countdownRing.style.strokeDashoffset = `${Math.min(ringCirc, frac * ringCirc)}`;
+        if (remaining <= 30) countdownRing.setAttribute("stroke", "#EF4444");
+    }
+    renderClock();
+    setInterval(() => {
+        elapsedSeconds += 1;
+        timeTakenInput.value = String(elapsedSeconds);
+        renderClock();
+    }, 1000);
+
+    timerToggle.addEventListener("change", () => {
+        timerRingWrap.classList.toggle("d-none", !timerToggle.checked);
+    });
+});
+</script>
+{% endblock %}

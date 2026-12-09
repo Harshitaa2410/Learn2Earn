@@ -1,0 +1,461 @@
+{% extends "base.html" %}
+{% block title %}Internships, What-If Simulator & Roadmap | Learn2Earn{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h2 class="fw-bold text-indigo mb-1">AI Internship Engine &amp; What-If Simulator</h2>
+        <p class="text-muted mb-0">TF-IDF cosine similarity blended with quiz mastery &mdash; simulate new skills in real time.</p>
+    </div>
+    <a href="{{ url_for('profile.edit_profile') }}" class="btn btn-outline-primary">
+        <i class="bi bi-sliders me-1"></i>Edit My Skills
+    </a>
+</div>
+
+<!-- Signature Creative Feature: What-If Skill Simulator -->
+<div class="l2e-card p-4 mb-4 border-start border-4 border-info" data-tour="what-if-panel">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div>
+            <span class="badge bg-teal-soft mb-1"><i class="bi bi-stars me-1"></i>SIGNATURE WHAT-IF SIMULATOR</span>
+            <h5 class="fw-bold text-indigo mb-0">What if you learned these skills next?</h5>
+            <p class="small text-muted mb-0">Toggle skills below to watch every internship's match percentage recalculate live.</p>
+        </div>
+        <div class="text-end">
+            <span id="simSummaryBadge" class="badge bg-indigo-soft px-3 py-2 fs-6">Base Profile Match</span>
+            <button type="button" id="simResetBtn" class="btn btn-sm btn-outline-secondary ms-2 d-none">Clear Simulation</button>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mt-3" id="simSkillChips">
+        {% for sk in simulator_skills %}
+            <button type="button" class="sim-chip" data-skill="{{ sk }}">
+                <i class="bi bi-plus-circle me-1"></i>{{ sk }}
+            </button>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Live AJAX Filters & Sort Bar -->
+<div class="l2e-card p-3 mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold mb-1" for="domainFilter">Domain</label>
+            <select class="form-select form-select-sm live-filter" id="domainFilter">
+                <option value="">All Domains</option>
+                {% for d in domains %}<option value="{{ d }}" {% if selected_domain == d %}selected{% endif %}>{{ d }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold mb-1" for="locationFilter">Location</label>
+            <select class="form-select form-select-sm live-filter" id="locationFilter">
+                <option value="">All Locations</option>
+                {% for loc in locations %}<option value="{{ loc }}" {% if selected_location == loc %}selected{% endif %}>{{ loc }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold mb-1" for="stipendFilter">Min Stipend</label>
+            <select class="form-select form-select-sm live-filter" id="stipendFilter">
+                <option value="0">Any Stipend</option>
+                <option value="20000">₹20,000+</option>
+                <option value="25000">₹25,000+</option>
+                <option value="30000">₹30,000+</option>
+                <option value="35000">₹35,000+</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold mb-1" for="durationFilter">Duration</label>
+            <select class="form-select form-select-sm live-filter" id="durationFilter">
+                <option value="">Any Duration</option>
+                <option value="short">Short (3&ndash;4 Months)</option>
+                <option value="long">Extended (5&ndash;6 Months)</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold mb-1" for="sortFilter">Sort By</label>
+            <select class="form-select form-select-sm live-filter" id="sortFilter">
+                <option value="match">Best Match %</option>
+                <option value="stipend">Highest Stipend</option>
+                <option value="duration">Shortest Duration</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2 d-flex align-items-center justify-content-between gap-2">
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input live-filter" type="checkbox" id="savedOnlyFilter">
+                <label class="form-check-label small fw-semibold" for="savedOnlyFilter">Saved</label>
+            </div>
+            <button type="button" id="resetFiltersBtn" class="btn btn-sm btn-outline-secondary">Reset</button>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Ranked Internship Cards -->
+    <div class="col-lg-8">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="small text-muted">Showing <strong id="recCountLabel">{{ recommendations|length }}</strong> ranked internships</span>
+            <span id="simLoadingSpinner" class="small text-teal d-none"><span class="spinner-border spinner-border-sm me-1"></span>Recalculating TF-IDF...</span>
+        </div>
+
+        <div id="recommendationsList" class="d-grid gap-3">
+            {% for rec in recommendations %}
+            <div class="l2e-card l2e-card-hover p-4 internship-card" data-id="{{ rec.id }}">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-2">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="badge bg-indigo-soft">{{ rec.domain }}</span>
+                            <span class="badge bg-light border">{{ rec.work_mode }}</span>
+                            <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none save-bookmark-btn" data-id="{{ rec.id }}" title="Save internship">
+                                <i class="bi {% if rec.is_saved %}bi-bookmark-fill text-warning{% else %}bi-bookmark text-muted{% endif %} fs-5"></i>
+                            </button>
+                        </div>
+                        <h5 class="fw-bold text-indigo mb-0">{{ rec.title }}</h5>
+                        <div class="text-muted fw-medium small">
+                            <i class="bi bi-building me-1"></i>{{ rec.company }} &bull;
+                            <i class="bi bi-geo-alt me-1"></i>{{ rec.location }}
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="svg-ring-wrap">
+                            <svg width="68" height="68" viewBox="0 0 68 68">
+                                <circle cx="34" cy="34" r="28" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="6"/>
+                                <circle class="progress-ring-circle" cx="34" cy="34" r="28" fill="none"
+                                        stroke="{% if rec.match_percent >= 75 %}#16A34A{% elif rec.match_percent >= 55 %}#14B8A6{% else %}#F59E0B{% endif %}"
+                                        stroke-width="6" stroke-linecap="round"
+                                        data-percent="{{ rec.match_percent }}"/>
+                            </svg>
+                            <span class="ring-center-label" style="font-size: 0.78rem;">{{ rec.match_percent }}%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="small text-muted my-2">{{ rec.description }}</p>
+
+                <div class="mb-3">
+                    {% for sk in rec.matched_skills %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle me-1 mb-1">
+                            <i class="bi bi-check-circle-fill me-1"></i>{{ sk }}
+                        </span>
+                    {% endfor %}
+                    {% for sk in rec.missing_skills %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle me-1 mb-1">
+                            <i class="bi bi-x-circle-fill me-1"></i>{{ sk }}
+                        </span>
+                    {% endfor %}
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center pt-3 border-top gap-2">
+                    <div class="small">
+                        <span class="me-3"><i class="bi bi-cash-coin text-teal me-1"></i><strong>{{ rec.stipend }}</strong></span>
+                        <span><i class="bi bi-calendar3 text-indigo me-1"></i>{{ rec.duration }}</span>
+                    </div>
+                    <a href="{{ rec.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-indigo px-3">
+                        Apply Now <i class="bi bi-box-arrow-up-right ms-1"></i>
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Right Column: Ranked Skill Gaps + Checkable Visual Roadmap -->
+    <div class="col-lg-4">
+        <!-- Skill Gap Panel -->
+        <div class="l2e-card p-4 mb-4">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="kpi-icon bg-danger-subtle text-danger" style="width: 38px; height: 38px; font-size: 1.1rem;">
+                    <i class="bi bi-compass-fill"></i>
+                </span>
+                <div>
+                    <h5 class="fw-bold text-indigo mb-0">Skill Gap Analysis</h5>
+                    <div class="small text-muted">Ranked by internships unlocked</div>
+                </div>
+            </div>
+            <hr>
+
+            {% if skill_gaps %}
+                <div class="d-grid gap-3">
+                    {% for gap in skill_gaps %}
+                        <div class="p-3 rounded-3 bg-light border">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="fw-bold">{{ gap.skill_name }}</span>
+                                <span class="badge bg-teal-soft">Unlocks {{ gap.demand_count }} more role{% if gap.demand_count != 1 %}s{% endif %}</span>
+                            </div>
+                            <div class="small text-muted mb-2">
+                                Learn <strong>{{ gap.skill_name }}</strong> to boost {{ gap.needed_by|join(', ') }}
+                            </div>
+
+                            {% if gap.resources %}
+                                <ul class="list-unstyled small mb-2">
+                                    {% for res in gap.resources %}
+                                        <li class="mb-1">
+                                            <a href="{{ res.url }}" target="_blank" rel="noopener noreferrer" class="text-decoration-none">
+                                                <i class="bi bi-play-btn-fill text-teal me-1"></i>{{ res.title }}
+                                            </a>
+                                            <span class="text-muted">({{ res.provider }})</span>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+
+                            <a href="{{ url_for('quiz.practice_skill', skill_name=gap.skill_name) }}"
+                               data-loading="true"
+                               data-loading-msg="Generating targeted {{ gap.skill_name }} practice quiz..."
+                               class="btn btn-sm btn-teal w-100">
+                                <i class="bi bi-lightning-fill me-1"></i>Generate practice quiz for this skill
+                            </a>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-3 text-muted small">
+                    <i class="bi bi-patch-check-fill fs-2 text-success d-block mb-1"></i>
+                    You match all core skills across your top internships!
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Visual Checkable Roadmap Timeline -->
+        <div class="l2e-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h5 class="fw-bold text-indigo mb-0">Career Roadmap</h5>
+                <span id="roadmapPctBadge" class="badge bg-indigo-soft">{{ roadmap.percent }}%</span>
+            </div>
+            <p class="small text-muted mb-2">
+                {% if roadmap.target_role %}Target: <strong>{{ roadmap.target_role.title }} @ {{ roadmap.target_role.company }}</strong>{% endif %}
+            </p>
+            <div class="progress mb-3" style="height: 8px; border-radius: 999px;">
+                <div id="roadmapProgressBar" class="progress-bar bg-success" style="width: {{ roadmap.percent }}%;"></div>
+            </div>
+
+            {% for stage_name, steps in roadmap.stages.items() %}
+                <div class="mb-3">
+                    <div class="small fw-bold text-uppercase text-teal mb-1">{{ stage_name }}</div>
+                    {% for st in steps %}
+                        <div class="form-check small mb-2">
+                            <input class="form-check-input roadmap-step-check" type="checkbox"
+                                   id="step_{{ st.step_key }}"
+                                   data-key="{{ st.step_key }}"
+                                   data-label="{{ st.step_label }}"
+                                   data-stage="{{ st.stage }}"
+                                   data-internship-id="{{ st.internship_id or '' }}"
+                                   {% if st.is_completed %}checked{% endif %}>
+                            <label class="form-check-label {% if st.is_completed %}text-decoration-line-through text-muted{% endif %}"
+                                   for="step_{{ st.step_key }}">
+                                {{ st.step_label }}
+                            </label>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const csrfToken = document.querySelector("meta[name='csrf-token']")?.getAttribute("content") || "";
+    const listEl = document.getElementById("recommendationsList");
+    const countLabel = document.getElementById("recCountLabel");
+    const simSpinner = document.getElementById("simLoadingSpinner");
+    const simBadge = document.getElementById("simSummaryBadge");
+    const simResetBtn = document.getElementById("simResetBtn");
+
+    let simulatedSkills = [];
+
+    function ringColor(pct) {
+        if (pct >= 75) return "#16A34A";
+        if (pct >= 55) return "#14B8A6";
+        return "#F59E0B";
+    }
+
+    function renderCards(recs) {
+        countLabel.textContent = String(recs.length);
+        if (!recs.length) {
+            listEl.innerHTML = `
+                <div class="l2e-card p-5 text-center">
+                    <i class="bi bi-search fs-1 text-muted mb-2 d-block"></i>
+                    <h5 class="fw-bold text-indigo">No internships match those filters</h5>
+                    <p class="text-muted small mb-0">Try resetting filters or toggling skills in the What-If Simulator.</p>
+                </div>`;
+            return;
+        }
+
+        const r = 28;
+        const circ = 2 * Math.PI * r;
+        listEl.innerHTML = recs.map((rec) => {
+            const offset = (circ - (rec.match_percent / 100) * circ).toFixed(2);
+            const deltaHtml = rec.delta > 0
+                ? `<span class="badge bg-success ms-1">+${rec.delta}% boost</span>`
+                : "";
+            const unlockedSet = new Set((rec.simulated_unlocked_skills || []).map((s) => s.toLowerCase()));
+            const matchedBadges = rec.matched_skills.map((sk) => {
+                const isSim = unlockedSet.has(sk.toLowerCase());
+                return `<span class="badge ${isSim ? "bg-teal-soft border border-info" : "bg-success-subtle text-success border border-success-subtle"} me-1 mb-1">
+                    <i class="bi ${isSim ? "bi-stars" : "bi-check-circle-fill"} me-1"></i>${sk}${isSim ? " (Sim)" : ""}
+                </span>`;
+            }).join("");
+            const missingBadges = rec.missing_skills.map((sk) =>
+                `<span class="badge bg-danger-subtle text-danger border border-danger-subtle me-1 mb-1">
+                    <i class="bi bi-x-circle-fill me-1"></i>${sk}
+                </span>`
+            ).join("");
+
+            return `
+            <div class="l2e-card l2e-card-hover p-4 internship-card" data-id="${rec.id}">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-2">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="badge bg-indigo-soft">${rec.domain}</span>
+                            <span class="badge bg-light border">${rec.work_mode}</span>
+                            ${deltaHtml}
+                            <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none save-bookmark-btn" data-id="${rec.id}" title="Save internship">
+                                <i class="bi ${rec.is_saved ? "bi-bookmark-fill text-warning" : "bi-bookmark text-muted"} fs-5"></i>
+                            </button>
+                        </div>
+                        <h5 class="fw-bold text-indigo mb-0">${rec.title}</h5>
+                        <div class="text-muted fw-medium small">
+                            <i class="bi bi-building me-1"></i>${rec.company} &bull;
+                            <i class="bi bi-geo-alt me-1"></i>${rec.location}
+                        </div>
+                    </div>
+                    <div class="svg-ring-wrap">
+                        <svg width="68" height="68" viewBox="0 0 68 68">
+                            <circle cx="34" cy="34" r="28" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="6"/>
+                            <circle cx="34" cy="34" r="28" fill="none" stroke="${ringColor(rec.match_percent)}" stroke-width="6"
+                                    stroke-linecap="round" stroke-dasharray="${circ} ${circ}" stroke-dashoffset="${offset}"
+                                    style="transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 0.5s ease;"/>
+                        </svg>
+                        <span class="ring-center-label" style="font-size: 0.78rem;">${rec.match_percent}%</span>
+                    </div>
+                </div>
+                <p class="small text-muted my-2">${rec.description}</p>
+                <div class="mb-3">${matchedBadges}${missingBadges}</div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center pt-3 border-top gap-2">
+                    <div class="small">
+                        <span class="me-3"><i class="bi bi-cash-coin text-teal me-1"></i><strong>${rec.stipend}</strong></span>
+                        <span><i class="bi bi-calendar3 text-indigo me-1"></i>${rec.duration}</span>
+                    </div>
+                    <a href="${rec.apply_url}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-indigo px-3">
+                        Apply Now <i class="bi bi-box-arrow-up-right ms-1"></i>
+                    </a>
+                </div>
+            </div>`;
+        }).join("");
+    }
+
+    async function refreshRecommendations() {
+        simSpinner.classList.remove("d-none");
+        const payload = {
+            domain: document.getElementById("domainFilter").value,
+            location: document.getElementById("locationFilter").value,
+            stipend_min: parseInt(document.getElementById("stipendFilter").value || "0", 10),
+            duration: document.getElementById("durationFilter").value,
+            sort_by: document.getElementById("sortFilter").value,
+            saved_only: document.getElementById("savedOnlyFilter").checked,
+            extra_skills: simulatedSkills,
+        };
+
+        try {
+            const resp = await fetch("/api/recommendations/simulate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                body: JSON.stringify(payload),
+            });
+            const data = await resp.json();
+            renderCards(data.recommendations || []);
+            if (simulatedSkills.length) {
+                simBadge.textContent = `Simulated: ${data.summary.strong_matches} strong matches (+${data.summary.avg_delta}% avg)`;
+                simBadge.className = "badge bg-success px-3 py-2 fs-6";
+                simResetBtn.classList.remove("d-none");
+            } else {
+                simBadge.textContent = "Base Profile Match";
+                simBadge.className = "badge bg-indigo-soft px-3 py-2 fs-6";
+                simResetBtn.classList.add("d-none");
+            }
+        } finally {
+            simSpinner.classList.add("d-none");
+        }
+    }
+
+    // What-If Simulator Chips
+    document.querySelectorAll(".sim-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+            const sk = chip.getAttribute("data-skill");
+            chip.classList.toggle("active");
+            if (chip.classList.contains("active")) {
+                if (!simulatedSkills.includes(sk)) simulatedSkills.push(sk);
+            } else {
+                simulatedSkills = simulatedSkills.filter((s) => s !== sk);
+            }
+            refreshRecommendations();
+        });
+    });
+
+    simResetBtn.addEventListener("click", () => {
+        simulatedSkills = [];
+        document.querySelectorAll(".sim-chip.active").forEach((c) => c.classList.remove("active"));
+        refreshRecommendations();
+    });
+
+    // Live Filters without reload
+    document.querySelectorAll(".live-filter").forEach((el) => {
+        el.addEventListener("change", refreshRecommendations);
+    });
+    document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+        document.getElementById("domainFilter").value = "";
+        document.getElementById("locationFilter").value = "";
+        document.getElementById("stipendFilter").value = "0";
+        document.getElementById("durationFilter").value = "";
+        document.getElementById("sortFilter").value = "match";
+        document.getElementById("savedOnlyFilter").checked = false;
+        refreshRecommendations();
+    });
+
+    // Save Bookmark Delegate
+    listEl.addEventListener("click", async (e) => {
+        const btn = e.target.closest(".save-bookmark-btn");
+        if (!btn) return;
+        const id = btn.getAttribute("data-id");
+        const resp = await fetch(`/api/internships/${id}/save`, {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        const icon = btn.querySelector("i");
+        icon.className = data.saved ? "bi bi-bookmark-fill text-warning fs-5" : "bi bi-bookmark text-muted fs-5";
+        window.showToast(data.saved ? "Internship Saved" : "Removed Bookmark", data.saved ? "Added to your Saved list." : "Removed from Saved list.", "info");
+    });
+
+    // Checkable Roadmap Steps
+    document.querySelectorAll(".roadmap-step-check").forEach((chk) => {
+        chk.addEventListener("change", async () => {
+            const resp = await fetch("/api/roadmap/toggle", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                body: JSON.stringify({
+                    step_key: chk.getAttribute("data-key"),
+                    step_label: chk.getAttribute("data-label"),
+                    stage: chk.getAttribute("data-stage"),
+                    internship_id: chk.getAttribute("data-internship-id") || null,
+                }),
+            });
+            const data = await resp.json();
+            const label = chk.nextElementSibling;
+            if (label) {
+                label.classList.toggle("text-decoration-line-through", data.is_completed);
+                label.classList.toggle("text-muted", data.is_completed);
+            }
+            const all = document.querySelectorAll(".roadmap-step-check");
+            const done = Array.from(all).filter((c) => c.checked).length;
+            const pct = Math.round((done / all.length) * 100);
+            document.getElementById("roadmapPctBadge").textContent = `${pct}%`;
+            document.getElementById("roadmapProgressBar").style.width = `${pct}%`;
+            window.showToast("Roadmap Updated", `${done}/${all.length} career milestones completed.`, "success");
+        });
+    });
+});
+</script>
+{% endblock %}

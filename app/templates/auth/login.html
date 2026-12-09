@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Login | Learn2Earn{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="l2e-card p-4 p-md-5">
+            <div class="text-center mb-4">
+                <span class="kpi-icon bg-indigo-soft mb-2"><i class="bi bi-person-lock"></i></span>
+                <h3 class="fw-bold text-indigo">Welcome Back</h3>
+                <p class="text-muted small mb-0">Sign in to continue your Data Science learning streak</p>
+            </div>
+
+            <form method="POST" novalidate>
+                {{ form.hidden_tag() }}
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="email">{{ form.email.label.text }}</label>
+                    {{ form.email(class="form-control form-control-lg", placeholder="student@university.edu", id="email") }}
+                    {% for err in form.email.errors %}
+                        <div class="text-danger small mt-1">{{ err }}</div>
+                    {% endfor %}
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-semibold" for="password">{{ form.password.label.text }}</label>
+                    {{ form.password(class="form-control form-control-lg", placeholder="Enter your password", id="password") }}
+                    {% for err in form.password.errors %}
+                        <div class="text-danger small mt-1">{{ err }}</div>
+                    {% endfor %}
+                </div>
+                <button type="submit" class="btn btn-indigo btn-lg w-100 mb-3">
+                    <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+                </button>
+            </form>
+
+            <div class="text-center my-3 text-muted small">OR TRY THE PRE-SEEDED DEMO</div>
+
+            <form method="POST" action="{{ url_for('auth.demo_login') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-teal w-100">
+                    <i class="bi bi-lightning-charge-fill me-1"></i>One-Click Demo Login (demo@learn2earn.com)
+                </button>
+            </form>
+
+            <p class="text-center small text-muted mt-4 mb-0">
+                New to Learn2Earn? <a href="{{ url_for('auth.register') }}" class="fw-semibold text-indigo">Create a student account</a>
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

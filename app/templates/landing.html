@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Learn2Earn | Learn it. Prove it. Earn it.{% endblock %}
+
+{% block content %}
+<!-- Hero Section with Typed.js & Floating Shapes -->
+<section class="hero-banner p-4 p-lg-5 mb-5">
+    <div class="hero-shape hero-shape-1"></div>
+    <div class="hero-shape hero-shape-2"></div>
+    <div class="hero-shape hero-shape-3"></div>
+
+    <div class="row align-items-center g-4 position-relative">
+        <div class="col-lg-7">
+            <div class="sdg-pill mb-3">
+                <i class="bi bi-award-fill"></i>
+                <span>UN SDG 4: Quality Education &bull; Tech, Web &amp; Data Careers</span>
+            </div>
+            <div class="text-uppercase fw-bold small text-info mb-2" style="letter-spacing: 0.1em;">
+                Learn it. Prove it. Earn it.
+            </div>
+            <h1 class="display-5 fw-bold mb-3">
+                <span id="typedHero"></span>
+            </h1>
+            <p class="lead text-light opacity-75 mb-4">
+                Turn static lecture PDFs and notes into gamified AI quizzes, earn XP &amp; badges as you master weak topics,
+                and simulate how new skills unlock Frontend, Backend, Full Stack, Web, Cloud, and Data internships in real time.
+            </p>
+            <div class="d-flex flex-wrap gap-3">
+                {% if current_user.is_authenticated %}
+                    <a href="{{ url_for('dashboard.dashboard') }}" class="btn btn-teal btn-lg px-4">
+                        <i class="bi bi-speedometer2 me-2"></i>Open Dashboard
+                    </a>
+                    <a href="{{ url_for('recommend.list_recommendations') }}" class="btn btn-outline-light btn-lg px-4">
+                        <i class="bi bi-sliders me-2"></i>What-If Simulator
+                    </a>
+                {% else %}
+                    <a href="{{ url_for('auth.register') }}" class="btn btn-teal btn-lg px-4">
+                        <i class="bi bi-rocket-takeoff me-2"></i>Get Started Free
+                    </a>
+                    <form method="POST" action="{{ url_for('auth.demo_login') }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-outline-light btn-lg px-4">
+                            <i class="bi bi-play-circle me-2"></i>Try Demo Account
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="hero-glass-card p-3">
+                <img src="{{ url_for('static', filename='img/hero-illustration.svg') }}" alt="Learn2Earn Gamified Analytics Preview" class="img-fluid rounded-4">
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 4-Step Animated Flow -->
+<section class="mb-5" data-aos="fade-up">
+    <div class="text-center mb-4">
+        <span class="badge bg-indigo-soft rounded-pill px-3 py-2 mb-2">INTERACTIVE LEARNING LOOP</span>
+        <h2 class="fw-bold text-indigo">4 Steps from Notes to Career Readiness</h2>
+    </div>
+    <div class="row g-3 text-center">
+        <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="50">
+            <div class="l2e-card l2e-card-hover p-4 h-100">
+                <span class="badge bg-indigo-soft rounded-pill mb-2">STEP 1</span>
+                <div class="kpi-icon bg-indigo-soft mx-auto mb-2"><i class="bi bi-cloud-arrow-up-fill"></i></div>
+                <h6 class="fw-bold mb-1">Upload Notes</h6>
+                <p class="small text-muted mb-0">Drag &amp; drop a PDF or paste study notes.</p>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="120">
+            <div class="l2e-card l2e-card-hover p-4 h-100">
+                <span class="badge bg-teal-soft rounded-pill mb-2">STEP 2</span>
+                <div class="kpi-icon bg-teal-soft mx-auto mb-2"><i class="bi bi-lightning-charge-fill"></i></div>
+                <h6 class="fw-bold mb-1">Prove It in Quizzes</h6>
+                <p class="small text-muted mb-0">AI MCQs with lifelines, flashcards &amp; XP.</p>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="190">
+            <div class="l2e-card l2e-card-hover p-4 h-100">
+                <span class="badge bg-indigo-soft rounded-pill mb-2">STEP 3</span>
+                <div class="kpi-icon bg-indigo-soft mx-auto mb-2"><i class="bi bi-fire"></i></div>
+                <h6 class="fw-bold mb-1">Track &amp; Level Up</h6>
+                <p class="small text-muted mb-0">12-week heatmap, streaks &amp; badges.</p>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3" data-aos="fade-up" data-aos-delay="260">
+            <div class="l2e-card l2e-card-hover p-4 h-100">
+                <span class="badge bg-teal-soft rounded-pill mb-2">STEP 4</span>
+                <div class="kpi-icon bg-teal-soft mx-auto mb-2"><i class="bi bi-briefcase-fill"></i></div>
+                <h6 class="fw-bold mb-1">Get Matched</h6>
+                <p class="small text-muted mb-0">TF-IDF internships &amp; What-If Simulator.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Feature Cards -->
+<section class="mb-5">
+    <div class="row g-4">
+        <div class="col-md-6 col-lg-3" data-aos="fade-up" data-aos-delay="40">
+            <div class="l2e-card l2e-card-hover p-4 h-100">
+                <div class="kpi-icon bg-indigo-soft mb-3"><i class="bi bi-file-earmark-pdf-fill"></i></div>
+                <h5 class="fw-bold">AI Quiz + Flashcards</h5>
+                <p class="text-muted small mb-0">
+                    Gemini AI (with smart NLP fallback) builds 5&ndash;15 MCQs with Hints, 50/50 lifelines, and 3D revision flashcards.
+                </p>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3" data-aos="fade-up" data-aos-delay="110">
+            <div class="l2e-card l2e-card-hover p-4 h-100">
+                <div class="kpi-icon bg-teal-soft mb-3"><i class="bi bi-grid-3x3-gap-fill"></i></div>
+                <h5 class="fw-bold">Gamified Dashboard</h5>
+                <p class="text-muted small mb-0">
+                    Earn XP, unlock badges, hit daily goal rings, and build a 12-week GitHub-style study streak heatmap.
+                </p>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3" data-aos="fade-up" data-aos-delay="180">
+            <div class="l2e-card l2e-card-hover p-4 h-100">
+                <div class="kpi-icon bg-indigo-soft mb-3"><i class="bi bi-sliders2"></i></div>
+                <h5 class="fw-bold">What-If Simulator</h5>
+                <p class="text-muted small mb-0">
+                    Toggle skills you could learn next and watch scikit-learn TF-IDF internship match scores jump live.
+                </p>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3" data-aos="fade-up" data-aos-delay="250">
+            <div class="l2e-card l2e-card-hover p-4 h-100">
+                <div class="kpi-icon bg-teal-soft mb-3"><i class="bi bi-robot"></i></div>
+                <h5 class="fw-bold">AI Career Mentor</h5>
+                <p class="text-muted small mb-0">
+                    Floating mentor chat aware of your weak topics and missing skills, paired with a checkable roadmap.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- SDG 4 Impact Section with Count-Up Stats -->
+<section class="l2e-card p-4 p-lg-5 mb-4 border-start border-4 border-info" data-aos="fade-up">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+            <span class="badge bg-teal-soft rounded-pill px-3 py-2 mb-2">SDG 4 IMPACT STORY</span>
+            <h3 class="fw-bold text-indigo mb-2">Bridging Theory to Employability with Open Resources</h3>
+            <p class="text-muted mb-0">
+                Students from tier-2/3 campuses often study hard without clear feedback on industry readiness.
+                Learn2Earn pairs free NPTEL, freeCodeCamp, Coursera, and Kaggle resources with verified quizzes
+                and transparent TF-IDF skill-gap roadmaps so every learner knows exactly what unlocks their next internship.
+            </p>
+        </div>
+        <div class="col-lg-5">
+            <div class="row g-3 text-center">
+                <div class="col-4">
+                    <div class="p-3 rounded-4 bg-light border">
+                        <div class="fs-3 fw-bold text-indigo count-up" data-target="{{ internship_count }}" data-suffix="+">0</div>
+                        <div class="small text-muted">Internships</div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="p-3 rounded-4 bg-light border">
+                        <div class="fs-3 fw-bold text-teal count-up" data-target="{{ resource_count }}" data-suffix="+">0</div>
+                        <div class="small text-muted">Free Courses</div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="p-3 rounded-4 bg-light border">
+                        <div class="fs-3 fw-bold text-indigo count-up" data-target="100" data-suffix="%">0</div>
+                        <div class="small text-muted">Free to Use</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    if (typeof Typed !== "undefined") {
+        new Typed("#typedHero", {
+            strings: ["Learn React &amp; Python.", "Master Full Stack &amp; SQL.", "Land your dream internship."],
+            typeSpeed: 48,
+            backSpeed: 28,
+            backDelay: 1400,
+            loop: true,
+        });
+    } else {
+        document.getElementById("typedHero").textContent = "Learn Python. Master SQL. Land your internship.";
+    }
+});
+</script>
+{% endblock %}

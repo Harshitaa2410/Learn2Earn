@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Quiz Results | Learn2Earn{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Score & Rewards Summary -->
+    <div class="col-lg-4">
+        <div class="l2e-card p-4 text-center mb-4">
+            <span class="badge bg-indigo-soft px-3 py-2 mb-2">QUIZ EVALUATION</span>
+            <h4 class="fw-bold text-indigo">{{ attempt.title }}</h4>
+
+            <div class="display-3 fw-bold {% if attempt.score_percent >= 70 %}text-success{% elif attempt.score_percent >= 50 %}text-teal{% else %}text-warning{% endif %} my-2 count-up"
+                 data-target="{{ "%.0f"|format(attempt.score_percent) }}" data-suffix="%">0%</div>
+
+            {% if rewards.xp_gained > 0 %}
+                <div class="mb-2">
+                    <span class="badge bg-teal-soft px-3 py-2 fs-6">
+                        <i class="bi bi-stars text-warning me-1"></i>+{{ rewards.xp_gained }} XP Earned
+                    </span>
+                </div>
+            {% endif %}
+
+            <p class="text-muted mb-3">
+                <strong>{{ attempt.correct_count }}</strong> correct out of <strong>{{ attempt.total_questions }}</strong>
+                &bull; {{ attempt.time_taken_seconds // 60 }}m {{ attempt.time_taken_seconds % 60 }}s
+            </p>
+
+            {% if rewards.new_badges %}
+                <div class="alert alert-warning border-0 rounded-4 text-start small mb-3">
+                    <div class="fw-bold mb-1"><i class="bi bi-trophy-fill me-1"></i>New Badges Unlocked!</div>
+                    {% for b in rewards.new_badges %}
+                        <div><i class="bi {{ b.icon }} me-1"></i>{{ b.name }} (+{{ b.xp_reward }} XP)</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="d-grid gap-2">
+                <a href="{{ url_for('dashboard.dashboard') }}" class="btn btn-indigo">View Progress Dashboard</a>
+                <a href="{{ url_for('recommend.list_recommendations') }}" class="btn btn-teal">Check Internship Matches</a>
+                <a href="{{ url_for('quiz.flashcards', doc_id=attempt.document_id) }}" class="btn btn-outline-primary">
+                    <i class="bi bi-card-heading me-1"></i>Revise in Flashcard Mode
+                </a>
+                <a href="{{ url_for('quiz.take_quiz', doc_id=attempt.document_id) }}" class="btn btn-outline-secondary">Retake Quiz</a>
+            </div>
+        </div>
+
+        <div class="l2e-card p-4">
+            <h5 class="fw-bold text-indigo mb-3">Topic-Wise Accuracy</h5>
+            {% for topic, pct in topic_breakdown.items() %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small fw-semibold mb-1">
+                        <span>{{ topic }}</span>
+                        <span>{{ pct }}%</span>
+                    </div>
+                    <div class="progress" style="height: 8px;">
+                        <div class="progress-bar {% if pct >= 75 %}bg-success{% elif pct >= 50 %}bg-info{% else %}bg-danger{% endif %}"
+                             style="width: {{ pct }}%;"></div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Detailed Answer Review -->
+    <div class="col-lg-8">
+        <div class="l2e-card p-4">
+            <h4 class="fw-bold text-indigo mb-4">Detailed Answer Review</h4>
+            {% for item in review_items %}
+                <div class="p-4 rounded-4 border mb-3 {% if item.is_correct %}border-success{% else %}border-danger{% endif %}">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge {% if item.is_correct %}bg-success{% else %}bg-danger{% endif %}">
+                            {% if item.is_correct %}<i class="bi bi-check-lg me-1"></i>Correct{% else %}<i class="bi bi-x-lg me-1"></i>Incorrect{% endif %}
+                        </span>
+                        <div class="d-flex gap-2">
+                            <span class="badge bg-indigo-soft">{{ item.topic_tag }}</span>
+                            <span class="badge bg-light border">{{ item.difficulty }}</span>
+                        </div>
+                    </div>
+                    <h6 class="fw-bold mb-3" style="white-space: pre-line;">Q{{ loop.index }}. {{ item.question_text }}</h6>
+                    <div class="row g-2 mb-3">
+                        {% for letter, opt_text in item.options.items() %}
+                            <div class="col-md-6">
+                                <div class="p-2 rounded-3 border small
+                                    {% if letter == item.correct_option %}border-success bg-success text-white fw-semibold
+                                    {% elif letter == item.selected_option and not item.is_correct %}border-danger bg-danger text-white
+                                    {% else %}bg-light{% endif %}">
+                                    <strong>{{ letter }}.</strong> {{ opt_text }}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                    <div class="small text-muted bg-light p-2 rounded-3 border">
+                        <strong class="text-indigo"><i class="bi bi-lightbulb me-1"></i>Explanation:</strong> {{ item.explanation }}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const score = {{ "%.1f"|format(attempt.score_percent) }};
+    const newBadges = {{ rewards.new_badges | tojson }};
+
+    if (typeof confetti === "function" && (score >= 70 || newBadges.length > 0)) {
+        confetti({ particleCount: 90, spread: 75, origin: { y: 0.62 } });
+    }
+    newBadges.forEach((b) => {
+        window.showToast("Badge Unlocked!", `${b.name} (+${b.xp_reward} XP)`, "warning");
+    });
+});
+</script>
+{% endblock %}

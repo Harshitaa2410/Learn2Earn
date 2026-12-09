@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Student Profile | Learn2Earn{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Left Column: Circular Completeness Ring + Quick Skills -->
+    <div class="col-lg-4">
+        <div class="l2e-card p-4 text-center mb-4">
+            <h5 class="fw-bold text-indigo mb-3">Profile Completeness</h5>
+            <div class="svg-ring-wrap mb-3">
+                <svg width="132" height="132" viewBox="0 0 132 132">
+                    <circle cx="66" cy="66" r="54" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="10"/>
+                    <circle class="progress-ring-circle" cx="66" cy="66" r="54" fill="none"
+                            stroke="{% if completeness.percent >= 85 %}#14B8A6{% else %}#3F37C9{% endif %}"
+                            stroke-width="10" stroke-linecap="round"
+                            data-percent="{{ completeness.percent }}"/>
+                </svg>
+                <div class="ring-center-label">
+                    <div class="fs-3 fw-bold text-indigo count-up" data-target="{{ completeness.percent }}" data-suffix="%">0%</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">{{ completeness.completed }}/{{ completeness.total }} done</div>
+                </div>
+            </div>
+
+            {% if completeness.missing %}
+                <div class="text-start small fw-semibold mb-2">Missing to reach 100%:</div>
+                <ul class="list-unstyled text-start small text-muted mb-0">
+                    {% for item in completeness.missing %}
+                        <li class="mb-1"><i class="bi bi-circle text-warning me-2"></i>{{ item }}</li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="alert alert-success py-2 px-3 small mb-0 rounded-3">
+                    <i class="bi bi-patch-check-fill me-1"></i>100% ready for TF-IDF internship matching!
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="l2e-card p-4">
+            <h6 class="fw-bold text-indigo mb-2"><i class="bi bi-stars text-teal me-2"></i>Quick Skill Suggestions</h6>
+            <p class="small text-muted">Click any skill to animate-add it:</p>
+            <div class="d-flex flex-wrap gap-2">
+                {% for s in available_skills %}
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill quick-skill-btn" data-skill="{{ s }}">
+                        + {{ s }}
+                    </button>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Editable Form -->
+    <div class="col-lg-8">
+        <div class="l2e-card p-4 p-md-5">
+            <h3 class="fw-bold text-indigo mb-1">Student Profile &amp; Skills</h3>
+            <p class="text-muted small mb-4">Your skills, career goal, and preferences feed directly into the TF-IDF internship engine.</p>
+
+            <form method="POST" id="profileForm">
+                {{ form.hidden_tag() }}
+                <input type="hidden" name="skills_payload" id="skillsPayloadInput" value='{{ current_skills | tojson }}'>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold" for="full_name">{{ form.full_name.label.text }}</label>
+                        {{ form.full_name(class="form-control", id="full_name") }}
+                        {% for err in form.full_name.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold" for="education">{{ form.education.label.text }}</label>
+                        {{ form.education(class="form-control", id="education", placeholder="e.g. B.Tech Data Science, 3rd Year") }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold" for="preferred_domain">{{ form.preferred_domain.label.text }}</label>
+                        {{ form.preferred_domain(class="form-select", id="preferred_domain") }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold" for="preferred_location">{{ form.preferred_location.label.text }}</label>
+                        {{ form.preferred_location(class="form-select", id="preferred_location") }}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold" for="career_goal">{{ form.career_goal.label.text }}</label>
+                        {{ form.career_goal(class="form-control", id="career_goal", placeholder="e.g. Data Science & Product Analytics Intern") }}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold" for="interests">{{ form.interests.label.text }}</label>
+                        {{ form.interests(class="form-control", id="interests", rows="3", placeholder="e.g. Exploratory data analysis, predictive modeling, dashboards") }}
+                    </div>
+
+                    <div class="col-12 mt-3">
+                        <label class="form-label fw-semibold">Skills &amp; Proficiency (Autocomplete)</label>
+                        <div class="input-group mb-2">
+                            <input type="text" id="skillInput" class="form-control" list="skillDatalist" placeholder="Type a skill (e.g. Python, SQL, Power BI)..." autocomplete="off">
+                            <datalist id="skillDatalist">
+                                {% for s in available_skills %}<option value="{{ s }}">{% endfor %}
+                            </datalist>
+                            <select id="skillLevelInput" class="form-select" style="max-width: 160px;">
+                                <option value="50">Beginner (50%)</option>
+                                <option value="70" selected>Intermediate (70%)</option>
+                                <option value="85">Proficient (85%)</option>
+                                <option value="95">Advanced (95%)</option>
+                            </select>
+                            <button type="button" id="addSkillBtn" class="btn btn-teal">
+                                <i class="bi bi-plus-lg me-1"></i>Add
+                            </button>
+                        </div>
+
+                        <div id="skillsContainer" class="d-flex flex-wrap gap-2 p-3 rounded-4 bg-light border"></div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a href="{{ url_for('recommend.list_recommendations') }}" class="btn btn-outline-secondary">Explore Matches</a>
+                    <button type="submit" class="btn btn-indigo px-4">
+                        <i class="bi bi-save me-2"></i>Save Profile
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const payloadInput = document.getElementById("skillsPayloadInput");
+    const container = document.getElementById("skillsContainer");
+    const skillInput = document.getElementById("skillInput");
+    const levelInput = document.getElementById("skillLevelInput");
+    const addBtn = document.getElementById("addSkillBtn");
+
+    let skills = [];
+    try { skills = JSON.parse(payloadInput.value || "[]"); } catch (e) { skills = []; }
+
+    function syncAndRender() {
+        payloadInput.value = JSON.stringify(skills);
+        container.innerHTML = "";
+        if (!skills.length) {
+            container.innerHTML = '<span class="text-muted small">No skills added yet. Add at least 3 skills to unlock strong matches.</span>';
+            return;
+        }
+        skills.forEach((s, idx) => {
+            const chip = document.createElement("span");
+            chip.className = "skill-chip";
+            chip.innerHTML = `
+                <span>${s.name}</span>
+                <span class="badge bg-indigo-soft">${s.proficiency}%</span>
+                <button type="button" aria-label="Remove ${s.name}" data-idx="${idx}"><i class="bi bi-x-circle-fill"></i></button>
+            `;
+            chip.querySelector("button").addEventListener("click", () => {
+                skills.splice(idx, 1);
+                syncAndRender();
+            });
+            container.appendChild(chip);
+        });
+    }
+
+    function addSkill(name, proficiency) {
+        const clean = (name || "").trim();
+        if (!clean) return;
+        const exists = skills.some((item) => item.name.toLowerCase() === clean.toLowerCase());
+        if (!exists) {
+            skills.push({ name: clean, proficiency: parseInt(proficiency || 70, 10) });
+            syncAndRender();
+        }
+        skillInput.value = "";
+    }
+
+    addBtn.addEventListener("click", () => addSkill(skillInput.value, levelInput.value));
+    skillInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            addSkill(skillInput.value, levelInput.value);
+        }
+    });
+    document.querySelectorAll(".quick-skill-btn").forEach((btn) => {
+        btn.addEventListener("click", () => addSkill(btn.getAttribute("data-skill"), levelInput.value));
+    });
+    syncAndRender();
+});
+</script>
+{% endblock %}

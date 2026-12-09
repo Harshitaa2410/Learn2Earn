@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Flashcards: {{ doc.title }} | Learn2Earn{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div>
+                <span class="badge bg-teal-soft mb-1">FLASHCARD REVISION MODE</span>
+                <h3 class="fw-bold text-indigo mb-0">{{ doc.title }}</h3>
+            </div>
+            <a href="{{ url_for('quiz.take_quiz', doc_id=doc.id) }}" class="btn btn-indigo">
+                <i class="bi bi-play-circle me-1"></i>Take Quiz
+            </a>
+        </div>
+
+        <div class="d-flex justify-content-between small text-muted mb-2">
+            <span id="fcCounter">Card 1 of {{ cards|length }}</span>
+            <span>Click card or press <kbd>Space</kbd> to flip</span>
+        </div>
+
+        <div class="flashcard-scene mb-4">
+            <div id="flashcardInner" class="flashcard-inner" role="button" tabindex="0">
+                <div class="flashcard-face flashcard-front">
+                    <span id="fcTopic" class="badge bg-indigo-soft mb-3"></span>
+                    <h4 id="fcQuestion" class="fw-bold mb-3" style="white-space: pre-line;"></h4>
+                    <div class="small text-teal fw-semibold"><i class="bi bi-arrow-repeat me-1"></i>Tap to reveal answer</div>
+                </div>
+                <div class="flashcard-face flashcard-back">
+                    <span class="badge bg-success mb-3">ANSWER</span>
+                    <h4 id="fcAnswer" class="fw-bold text-indigo mb-3"></h4>
+                    <p id="fcExplanation" class="text-muted small mb-0" style="max-width: 540px;"></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center">
+            <button type="button" id="fcPrev" class="btn btn-outline-secondary px-4">
+                <i class="bi bi-arrow-left me-1"></i>Previous
+            </button>
+            <button type="button" id="fcFlip" class="btn btn-teal px-4">
+                <i class="bi bi-arrow-repeat me-1"></i>Flip Card
+            </button>
+            <button type="button" id="fcNext" class="btn btn-indigo px-4">
+                Next<i class="bi bi-arrow-right ms-1"></i>
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const cards = {{ cards | tojson }};
+    const inner = document.getElementById("flashcardInner");
+    const counter = document.getElementById("fcCounter");
+    const topicEl = document.getElementById("fcTopic");
+    const qEl = document.getElementById("fcQuestion");
+    const aEl = document.getElementById("fcAnswer");
+    const expEl = document.getElementById("fcExplanation");
+    let idx = 0;
+
+    function renderCard() {
+        const c = cards[idx];
+        inner.classList.remove("flipped");
+        counter.textContent = `Card ${idx + 1} of ${cards.length}`;
+        topicEl.textContent = `${c.topic_tag} • ${c.difficulty}`;
+        qEl.textContent = c.question_text;
+        aEl.textContent = `${c.correct_option}. ${c.correct_text}`;
+        expEl.textContent = c.explanation;
+    }
+
+    inner.addEventListener("click", () => inner.classList.toggle("flipped"));
+    document.getElementById("fcFlip").addEventListener("click", () => inner.classList.toggle("flipped"));
+    document.getElementById("fcPrev").addEventListener("click", () => {
+        idx = (idx - 1 + cards.length) % cards.length;
+        renderCard();
+    });
+    document.getElementById("fcNext").addEventListener("click", () => {
+        idx = (idx + 1) % cards.length;
+        renderCard();
+    });
+    document.addEventListener("keydown", (e) => {
+        if (e.code === "Space") { e.preventDefault(); inner.classList.toggle("flipped"); }
+        else if (e.key === "ArrowRight") { idx = (idx + 1) % cards.length; renderCard(); }
+        else if (e.key === "ArrowLeft") { idx = (idx - 1 + cards.length) % cards.length; renderCard(); }
+    });
+
+    renderCard();
+});
+</script>
+{% endblock %}
